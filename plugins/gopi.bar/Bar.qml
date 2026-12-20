@@ -1852,7 +1852,7 @@ Item {
       Rectangle {
         visible: !root.transparent
         color: Commons.Color.foreground
-        opacity: 0.09
+        opacity: 0.06
         x: root.position === "right" ? 0 : (root.position === "left" ? parent.width - 1 : 0)
         y: root.position === "bottom" ? 0 : (root.position === "top" ? parent.height - 1 : 0)
         width: root.vertical ? 1 : parent.width
@@ -3097,6 +3097,46 @@ Item {
         }
       }
 
+      // Subtle Material You active-tab wash that blends into an open dropdown.
+      Rectangle {
+        id: openTabWash
+
+        readonly property Item markItem: slot.panelIndicatorItem
+        readonly property real washWidth: root.vertical
+          ? widgetArea.width
+          : (markItem ? Math.max(markItem.width, Style.space(26)) : Math.max(slot.panelIndicatorExtent + Style.space(14), widgetArea.width - Style.space(2)))
+        readonly property real washHeight: root.vertical
+          ? (markItem ? Math.max(markItem.height, Style.space(26)) : Math.max(slot.panelIndicatorExtent + Style.space(14), widgetArea.height - Style.space(2)))
+          : widgetArea.height
+        readonly property color edgeGlow: Util.alpha(Commons.Color.accent, 0.17)
+        readonly property color midTone: Util.alpha(Commons.Color.accent, 0.07)
+        readonly property bool edgeAtEnd: root.position === "top" || root.position === "left"
+
+        visible: opacity > 0 && width > 0 && height > 0
+        opacity: slot.panelOpen && !slot.dragSource ? 1 : 0
+        x: root.vertical
+          ? 0
+          : Math.max(0, Math.min(widgetArea.width - width, Math.round(slot.panelIndicatorCenter - width / 2)))
+        y: root.vertical
+          ? Math.max(0, Math.min(widgetArea.height - height, Math.round(slot.panelIndicatorCenter - height / 2)))
+          : 0
+        width: Math.min(widgetArea.width, washWidth)
+        height: Math.min(widgetArea.height, washHeight)
+        radius: Math.min(Style.cornerRadius > 0 ? Style.cornerRadius : Style.space(8), Style.space(8))
+        gradient: Gradient {
+          orientation: root.vertical ? Gradient.Horizontal : Gradient.Vertical
+          GradientStop { position: 0.0; color: openTabWash.edgeAtEnd ? openTabWash.midTone : openTabWash.edgeGlow }
+          GradientStop { position: 0.65; color: openTabWash.edgeAtEnd ? Util.alpha(Commons.Color.accent, 0.11) : Util.alpha(Commons.Color.accent, 0.11) }
+          GradientStop { position: 1.0; color: openTabWash.edgeAtEnd ? openTabWash.edgeGlow : openTabWash.midTone }
+        }
+
+        Behavior on opacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+        Behavior on x { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+        Behavior on y { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+        Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+        Behavior on height { NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+      }
+
       // Subtle Material You hover & press pill under clickable bar widgets.
       Rectangle {
         id: targetPill
@@ -3197,19 +3237,16 @@ Item {
       Rectangle {
         id: openPanelIndicator
 
-        readonly property int inset: Style.space(2)
+        readonly property int inset: 0
 
         visible: opacity > 0
-        opacity: slot.panelOpen && !slot.dragSource ? 0.9 : 0
+        opacity: slot.panelOpen && !slot.dragSource ? 0.65 : 0
         color: Commons.Color.accent
         radius: Math.min(width, height) / 2
-        width: root.vertical ? Style.space(2) : slot.panelIndicatorExtent
-        height: root.vertical ? slot.panelIndicatorExtent : Style.space(2)
-        // The mark sits on the module's inner edge — the one facing the
-        // desktop — so it underlines a top bar, overlines a bottom one, and
-        // points inward from a left or right one. It reads as pointing at the
-        // panel that opens on that side.
-        // Snap toward the start of the slot, matching native glyph rendering.
+        width: root.vertical ? Style.space(2) : Math.max(slot.panelIndicatorExtent + Style.space(6), Style.space(16))
+        height: root.vertical ? Math.max(slot.panelIndicatorExtent + Style.space(6), Style.space(16)) : Style.space(2)
+        // Sits flush at the bar's inner edge to softly bridge the active tab
+        // into its open dropdown panel.
         x: root.vertical
           ? (root.position === "left" ? parent.width - width - inset : inset)
           : Math.floor(slot.panelIndicatorCenter - width / 2)
@@ -3219,7 +3256,7 @@ Item {
         z: 50
 
         Behavior on opacity {
-          NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+          NumberAnimation { duration: Style.duration(180); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
         }
       }
     }
