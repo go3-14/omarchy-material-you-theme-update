@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQml.Models
 import qs.Commons
 import qs.Commons as Commons
@@ -1848,15 +1849,55 @@ Item {
         color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       }
 
-      // Subtle glass rim along the bar edge facing the desktop.
-      Rectangle {
+      // Subtle glass rim along the bar edge facing the desktop, split cleanly
+      // around an open curved top-bar dropdown so the border flows continuously.
+      Item {
         visible: !root.transparent
-        color: Commons.Color.foreground
-        opacity: 0.06
         x: root.position === "right" ? 0 : (root.position === "left" ? parent.width - 1 : 0)
         y: root.position === "bottom" ? 0 : (root.position === "top" ? parent.height - 1 : 0)
         width: root.vertical ? 1 : parent.width
         height: root.vertical ? parent.height : 1
+
+        readonly property bool splitActive: !root.vertical && root.position === "top" && popoutCurveBridge.opacity > 0.001
+        readonly property real gapStart: Math.max(0, popoutCurveBridge.leftStart)
+        readonly property real gapEnd: Math.min(width, popoutCurveBridge.rightEnd)
+
+        Rectangle {
+          anchors.fill: parent
+          visible: !parent.splitActive
+          color: Commons.Color.foreground
+          opacity: 0.12
+        }
+
+        Rectangle {
+          visible: parent.splitActive && parent.gapStart > 0
+          x: 0
+          y: 0
+          width: parent.gapStart
+          height: 1
+          color: Commons.Color.foreground
+          opacity: 0.12
+        }
+
+        Rectangle {
+          visible: parent.splitActive && parent.gapEnd > parent.gapStart
+          x: parent.gapStart
+          y: 0
+          width: parent.gapEnd - parent.gapStart
+          height: 1
+          color: Commons.Color.foreground
+          opacity: 0.12 * (1 - popoutCurveBridge.opacity)
+        }
+
+        Rectangle {
+          visible: parent.splitActive && parent.width > parent.gapEnd
+          x: parent.gapEnd
+          y: 0
+          width: parent.width - parent.gapEnd
+          height: 1
+          color: Commons.Color.foreground
+          opacity: 0.12
+        }
       }
 
       // Subtle frosted ripple when clicking empty space on the bar.
@@ -1926,6 +1967,175 @@ Item {
           // Unplugging a monitor destroys its bar without a leave event, which
           // would strand this surface's tally and hold the peek open for good.
           Component.onDestruction: if (peeking) root.setBarHovered(false)
+        }
+      }
+    }
+
+    // Concave r/unixporn-style inverted corner fillets curving the open
+    // dropdown seamlessly into the bottom edge of the top bar.
+    Item {
+      id: popoutCurveBridge
+
+      readonly property bool hasOpenCard: root.activePopout !== null
+        && !!root.popoutCard
+        && !!barWindow.screen
+        && root.popoutCard.screen === barWindow.screen.name
+        && !root.vertical
+        && root.position === "top"
+        && !root.transparent
+        && root.popoutCard.width > 0
+
+      property real cardX: 0
+      property real cardW: 0
+      property bool animateMove: false
+
+      onHasOpenCardChanged: {
+        if (hasOpenCard) {
+          if (opacity <= 0.01) animateMove = false
+          cardX = root.popoutCard.x
+          cardW = root.popoutCard.width
+          Qt.callLater(function() {
+            if (popoutCurveBridge.hasOpenCard) popoutCurveBridge.animateMove = true
+          })
+        } else {
+          animateMove = false
+        }
+      }
+
+      Connections {
+        target: root
+        function onPopoutCardChanged() {
+          if (!popoutCurveBridge.hasOpenCard || !root.popoutCard) return
+          popoutCurveBridge.cardX = root.popoutCard.x
+          popoutCurveBridge.cardW = root.popoutCard.width
+        }
+      }
+
+      Behavior on cardX {
+        enabled: popoutCurveBridge.animateMove
+        NumberAnimation { duration: Style.duration(220); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
+      Behavior on cardW {
+        enabled: popoutCurveBridge.animateMove
+        NumberAnimation { duration: Style.duration(220); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
+      }
+
+      readonly property real earR: Math.max(Style.space(14), Style.cornerRadius + Style.space(2))
+      readonly property real cardR: Math.max(0, Math.min(Style.cornerRadius, cardW / 2))
+      readonly property real leftE: Math.max(0, Math.min(earR, cardX))
+      readonly property real rightE: Math.max(0, Math.min(earR, barWindow.width - (cardX + cardW)))
+      readonly property real leftStart: cardX - leftE
+      readonly property real rightEnd: cardX + cardW + rightE
+      readonly property real barBottomY: barWindow.thickness
+      readonly property real curveHeight: Math.max(earR, cardR) + 3
+      readonly property color bridgeFill: root.glassy ? root.glassBackground : root.background
+      readonly property color bridgeStroke: Util.alpha(Commons.Color.foreground, 0.12)
+
+      x: 0
+      y: barBottomY - 1
+      width: barWindow.width
+      height: curveHeight
+      visible: opacity > 0 && cardW > 0
+      opacity: hasOpenCard ? 1 : 0
+
+      Behavior on opacity {
+        NumberAnimation {
+          duration: Style.duration(popoutCurveBridge.hasOpenCard ? 180 : 120)
+          easing.type: Easing.Bezier
+          easing.bezierCurve: Style.easeOut
+        }
+      }
+
+      Shape {
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+
+        // Left concave fillet + top-left corner fill.
+        ShapePath {
+          strokeWidth: 0
+          fillColor: popoutCurveBridge.bridgeFill
+          PathSvg {
+            path: {
+              var b = popoutCurveBridge
+              if (b.cardW <= 0) return ""
+              var x0 = b.cardX
+              var y0 = 1
+              var cL = b.cardR
+              var eL = b.leftE
+              var p = []
+              if (eL > 0) {
+                p.push("M", x0 - eL, y0)
+                p.push("H", x0 + cL)
+                if (cL > 0) p.push("A", cL, cL, 0, 0, 0, x0, y0 + cL)
+                if (eL > cL) p.push("V", y0 + eL)
+                p.push("A", eL, eL, 0, 0, 0, x0 - eL, y0)
+                p.push("Z")
+              } else if (cL > 0) {
+                p.push("M", x0, y0, "H", x0 + cL, "A", cL, cL, 0, 0, 0, x0, y0 + cL, "Z")
+              }
+              return p.join(" ")
+            }
+          }
+        }
+
+        // Right concave fillet + top-right corner fill.
+        ShapePath {
+          strokeWidth: 0
+          fillColor: popoutCurveBridge.bridgeFill
+          PathSvg {
+            path: {
+              var b = popoutCurveBridge
+              if (b.cardW <= 0) return ""
+              var xR = b.cardX + b.cardW
+              var y0 = 1
+              var cR = b.cardR
+              var eR = b.rightE
+              var p = []
+              if (eR > 0) {
+                p.push("M", xR - cR, y0)
+                p.push("H", xR + eR)
+                p.push("A", eR, eR, 0, 0, 0, xR, y0 + eR)
+                if (eR > cR) p.push("V", y0 + cR)
+                if (cR > 0) p.push("A", cR, cR, 0, 0, 0, xR - cR, y0)
+                p.push("Z")
+              } else if (cR > 0) {
+                p.push("M", xR - cR, y0, "H", xR, "V", y0 + cR, "A", cR, cR, 0, 0, 0, xR - cR, y0, "Z")
+              }
+              return p.join(" ")
+            }
+          }
+        }
+
+        // Left concave outer rim line joining bar bottom edge to card left border.
+        ShapePath {
+          strokeWidth: 1
+          strokeColor: popoutCurveBridge.leftE > 0 ? popoutCurveBridge.bridgeStroke : "transparent"
+          fillColor: "transparent"
+          PathSvg {
+            path: {
+              var b = popoutCurveBridge
+              if (b.leftE <= 0 || b.cardW <= 0) return ""
+              var x0 = b.cardX
+              var eL = b.leftE
+              return ["M", x0 - eL, 0.5, "A", eL, eL, 0, 0, 1, x0 + 0.5, 1 + eL].join(" ")
+            }
+          }
+        }
+
+        // Right concave outer rim line joining bar bottom edge to card right border.
+        ShapePath {
+          strokeWidth: 1
+          strokeColor: popoutCurveBridge.rightE > 0 ? popoutCurveBridge.bridgeStroke : "transparent"
+          fillColor: "transparent"
+          PathSvg {
+            path: {
+              var b = popoutCurveBridge
+              if (b.rightE <= 0 || b.cardW <= 0) return ""
+              var xR = b.cardX + b.cardW
+              var eR = b.rightE
+              return ["M", xR + eR, 0.5, "A", eR, eR, 0, 0, 0, xR - 0.5, 1 + eR].join(" ")
+            }
+          }
         }
       }
     }
@@ -3239,7 +3449,9 @@ Item {
 
         readonly property int inset: 0
 
-        visible: opacity > 0
+        // Hidden on horizontal top bar where the curved bridge seamlessly joins
+        // the tab into its dropdown; kept for vertical/bottom orientations.
+        visible: (root.vertical || root.position !== "top") && opacity > 0
         opacity: slot.panelOpen && !slot.dragSource ? 0.65 : 0
         color: Commons.Color.accent
         radius: Math.min(width, height) / 2
