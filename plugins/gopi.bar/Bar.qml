@@ -1826,6 +1826,12 @@ Item {
     }
 
     readonly property Item stripItem: barStrip
+    readonly property int sideInset: (!root.vertical && root.position === "top" && !root.transparent && screen && screen.width > Style.space(900))
+      ? Style.space(56)
+      : 0
+    readonly property real barCornerR: sideInset > 0
+      ? Math.max(0, Math.min(Style.cornerRadius > 0 ? Style.cornerRadius : Style.space(10), Math.floor(barWindow.thickness / 2)))
+      : 0
 
     function triggerStripPulse(localX, localY) {
       if (Style.duration(240) <= 0) return
@@ -1834,69 +1840,113 @@ Item {
       barClickRippleAnim.restart()
     }
 
-    // The bar itself, along its screen edge.
+    // The bar itself, along its screen edge (slightly centered on top when sideInset > 0).
     Item {
       id: barStrip
 
-      x: root.position === "right" ? parent.width - barWindow.thickness : 0
+      x: root.position === "right" ? parent.width - barWindow.thickness : barWindow.sideInset
       y: root.position === "bottom" ? parent.height - barWindow.thickness : 0
-      width: root.vertical ? barWindow.thickness : parent.width
+      width: root.vertical ? barWindow.thickness : Math.max(0, parent.width - barWindow.sideInset * 2)
       height: root.vertical ? parent.height : barWindow.thickness
       clip: true
 
       Rectangle {
         anchors.fill: parent
         color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
+        topLeftRadius: 0
+        topRightRadius: 0
+        bottomLeftRadius: barWindow.barCornerR
+        bottomRightRadius: barWindow.barCornerR
       }
 
-      // Subtle glass rim along the bar edge facing the desktop, split cleanly
-      // around an open curved top-bar dropdown so the border flows continuously.
+      // Subtle glass rim along the bar edges facing the desktop (left/bottom/right
+      // when centered with rounded bottom corners), split cleanly around an open
+      // curved top-bar dropdown so the border flows continuously.
       Item {
         visible: !root.transparent
-        x: root.position === "right" ? 0 : (root.position === "left" ? parent.width - 1 : 0)
-        y: root.position === "bottom" ? 0 : (root.position === "top" ? parent.height - 1 : 0)
-        width: root.vertical ? 1 : parent.width
-        height: root.vertical ? parent.height : 1
+        anchors.fill: parent
 
         readonly property bool splitActive: !root.vertical && root.position === "top" && popoutCurveBridge.opacity > 0.001
-        readonly property real gapStart: Math.max(0, popoutCurveBridge.leftStart)
-        readonly property real gapEnd: Math.min(width, popoutCurveBridge.rightEnd)
+        readonly property real gapStart: Math.max(barWindow.barCornerR, popoutCurveBridge.leftStart - barStrip.x)
+        readonly property real gapEnd: Math.min(width - barWindow.barCornerR, popoutCurveBridge.rightEnd - barStrip.x)
+        readonly property color rimColor: Util.alpha(Commons.Color.foreground, 0.12)
 
-        Rectangle {
+        Shape {
           anchors.fill: parent
-          visible: !parent.splitActive
-          color: Commons.Color.foreground
-          opacity: 0.12
+          visible: !root.vertical && root.position === "top"
+          preferredRendererType: Shape.CurveRenderer
+
+          // Left side -> bottom-left corner -> bottom edge up to gapStart (or full bottom if no split).
+          ShapePath {
+            strokeWidth: 1
+            strokeColor: parent.parent.rimColor
+            fillColor: "transparent"
+            PathSvg {
+              path: {
+                var w = barStrip.width
+                var h = barStrip.height
+                var r = barWindow.barCornerR
+                var p = []
+                if (barWindow.sideInset > 0) {
+                  p.push("M", 0.5, 0)
+                  if (r > 0) {
+                    p.push("V", h - r)
+                    p.push("A", r - 0.5, r - 0.5, 0, 0, 0, r, h - 0.5)
+                  } else {
+                    p.push("V", h - 0.5)
+                  }
+                } else {
+                  p.push("M", 0, h - 0.5)
+                }
+
+                if (parent.parent.splitActive && parent.parent.gapEnd > parent.parent.gapStart) {
+                  if (parent.parent.gapStart > r) p.push("H", parent.parent.gapStart)
+                } else {
+                  p.push("H", w - r)
+                  if (barWindow.sideInset > 0) {
+                    if (r > 0) p.push("A", r - 0.5, r - 0.5, 0, 0, 0, w - 0.5, h - r)
+                    p.push("V", 0)
+                  }
+                }
+                return p.join(" ")
+              }
+            }
+          }
+
+          // Right portion after dropdown gap -> bottom-right corner -> right side.
+          ShapePath {
+            strokeWidth: 1
+            strokeColor: parent.parent.splitActive && parent.parent.gapEnd > parent.parent.gapStart
+              ? parent.parent.rimColor : "transparent"
+            fillColor: "transparent"
+            PathSvg {
+              path: {
+                var item = parent.parent
+                if (!item.splitActive || item.gapEnd <= item.gapStart) return ""
+                var w = barStrip.width
+                var h = barStrip.height
+                var r = barWindow.barCornerR
+                var p = ["M", item.gapEnd, h - 0.5]
+                if (w - r > item.gapEnd) p.push("H", w - r)
+                if (barWindow.sideInset > 0) {
+                  if (r > 0) p.push("A", r - 0.5, r - 0.5, 0, 0, 0, w - 0.5, h - r)
+                  p.push("V", 0)
+                }
+                return p.join(" ")
+              }
+            }
+          }
         }
 
+        // Fallback single-edge rim for bottom/vertical bar positions.
         Rectangle {
-          visible: parent.splitActive && parent.gapStart > 0
-          x: 0
-          y: 0
-          width: parent.gapStart
-          height: 1
+          visible: root.vertical || root.position !== "top"
           color: Commons.Color.foreground
           opacity: 0.12
-        }
-
-        Rectangle {
-          visible: parent.splitActive && parent.gapEnd > parent.gapStart
-          x: parent.gapStart
-          y: 0
-          width: parent.gapEnd - parent.gapStart
-          height: 1
-          color: Commons.Color.foreground
-          opacity: 0.12 * (1 - popoutCurveBridge.opacity)
-        }
-
-        Rectangle {
-          visible: parent.splitActive && parent.width > parent.gapEnd
-          x: parent.gapEnd
-          y: 0
-          width: parent.width - parent.gapEnd
-          height: 1
-          color: Commons.Color.foreground
-          opacity: 0.12
+          x: root.position === "right" ? 0 : (root.position === "left" ? parent.width - 1 : 0)
+          y: root.position === "bottom" ? 0 : (root.position === "top" ? parent.height - 1 : 0)
+          width: root.vertical ? 1 : parent.width
+          height: root.vertical ? parent.height : 1
         }
       }
 
@@ -2020,12 +2070,16 @@ Item {
         NumberAnimation { duration: Style.duration(220); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
       }
 
+      readonly property real barLeft: barStrip.x
+      readonly property real barRight: barStrip.x + barStrip.width
+      readonly property real barFlatLeft: barLeft + barWindow.barCornerR
+      readonly property real barFlatRight: barRight - barWindow.barCornerR
       readonly property real earR: Math.max(Style.space(14), Style.cornerRadius + Style.space(2))
       readonly property real cardR: Math.max(0, Math.min(Style.cornerRadius, cardW / 2))
-      readonly property real leftE: Math.max(0, Math.min(earR, cardX))
-      readonly property real rightE: Math.max(0, Math.min(earR, barWindow.width - (cardX + cardW)))
-      readonly property real leftStart: cardX - leftE
-      readonly property real rightEnd: cardX + cardW + rightE
+      readonly property real leftE: Math.max(0, Math.min(earR, cardX - barFlatLeft))
+      readonly property real rightE: Math.max(0, Math.min(earR, barFlatRight - (cardX + cardW)))
+      readonly property real leftStart: Math.max(barFlatLeft, cardX - leftE)
+      readonly property real rightEnd: Math.min(barFlatRight, cardX + cardW + rightE)
       readonly property real barBottomY: barWindow.thickness
       readonly property real curveHeight: Math.max(earR, cardR) + 3
       readonly property color bridgeFill: root.glassy ? root.glassBackground : root.background
@@ -2070,7 +2124,7 @@ Item {
                 if (eL > cL) p.push("V", y0 + eL)
                 p.push("A", eL, eL, 0, 0, 0, x0 - eL, y0)
                 p.push("Z")
-              } else if (cL > 0) {
+              } else if (cL > 0 && x0 >= b.barLeft && x0 + cL <= b.barFlatRight) {
                 p.push("M", x0, y0, "H", x0 + cL, "A", cL, cL, 0, 0, 0, x0, y0 + cL, "Z")
               }
               return p.join(" ")
@@ -2098,8 +2152,48 @@ Item {
                 if (eR > cR) p.push("V", y0 + cR)
                 if (cR > 0) p.push("A", cR, cR, 0, 0, 0, xR - cR, y0)
                 p.push("Z")
-              } else if (cR > 0) {
+              } else if (cR > 0 && xR <= b.barRight && xR - cR >= b.barFlatLeft) {
                 p.push("M", xR - cR, y0, "H", xR, "V", y0 + cR, "A", cR, cR, 0, 0, 0, xR - cR, y0, "Z")
+              }
+              return p.join(" ")
+            }
+          }
+        }
+
+        // Top rim cap for any portion of a wide edge dropdown that overhangs past barLeft/barRight.
+        ShapePath {
+          strokeWidth: 1
+          strokeColor: popoutCurveBridge.cardW > 0
+            && (popoutCurveBridge.cardX < popoutCurveBridge.barFlatLeft
+              || popoutCurveBridge.cardX + popoutCurveBridge.cardW > popoutCurveBridge.barFlatRight)
+            ? popoutCurveBridge.bridgeStroke : "transparent"
+          fillColor: "transparent"
+          PathSvg {
+            path: {
+              var b = popoutCurveBridge
+              if (b.cardW <= 0) return ""
+              var x0 = b.cardX
+              var xR = b.cardX + b.cardW
+              var r = b.cardR
+              var p = []
+              if (x0 < b.barFlatLeft) {
+                var endL = Math.min(b.barLeft, xR - r)
+                if (r > 0 && x0 + r <= b.barLeft) {
+                  p.push("M", x0 + 0.5, 1 + r, "A", r - 0.5, r - 0.5, 0, 0, 1, x0 + r, 1.5)
+                  if (endL > x0 + r) p.push("H", endL)
+                } else if (endL > x0) {
+                  p.push("M", x0, 1.5, "H", endL)
+                }
+              }
+              if (xR > b.barFlatRight) {
+                var startR = Math.max(b.barRight, x0 + r)
+                if (r > 0 && xR - r >= b.barRight) {
+                  p.push("M", startR, 1.5)
+                  if (xR - r > startR) p.push("H", xR - r)
+                  p.push("A", r - 0.5, r - 0.5, 0, 0, 1, xR - 0.5, 1 + r)
+                } else if (xR > startR) {
+                  p.push("M", startR, 1.5, "H", xR)
+                }
               }
               return p.join(" ")
             }
