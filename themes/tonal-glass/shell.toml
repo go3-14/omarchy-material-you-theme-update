@@ -1,0 +1,133 @@
+# Tonal Glass — subtle frosted glass surfaces with a hint of Material You tonal color.
+
+[bar]
+background       = "#14151a"
+background-alpha = 0.84
+text             = "#e3e5ec"
+active           = "#e6a8ae"
+scale-with-font  = true
+size-horizontal  = 28
+size-vertical    = 30
+
+[hyprland]
+active-border            = "rgba(b4c5f055) rgba(cbb8ea33) 45deg"
+active-border-foreground = "rgba(b4c5f066)"
+
+[controls]
+normal-color        = "#e3e5ec"
+normal-fill-alpha   = 0.05
+normal-border       = "#e3e5ec"
+normal-border-width = 1
+normal-border-alpha = 0.09
+
+hover-cursor-color        = "#b4c5f0"
+hover-cursor-fill-alpha   = 0.13
+hover-cursor-border       = "#b4c5f0"
+hover-cursor-border-width = 1
+hover-cursor-border-alpha = 0.24
+
+focus-color        = "#b4c5f0"
+focus-fill-alpha   = 0.15
+focus-border       = "#b4c5f0"
+focus-border-width = 1
+focus-border-alpha = 0.34
+
+selected-color        = "#b4c5f0"
+selected-fill-alpha   = 0.20
+selected-border       = "#b4c5f0"
+selected-border-width = 1
+selected-border-alpha = 0.28
+
+pressed-fill-alpha   = 0.30
+selection-fill-alpha = 0.32
+
+[spacing]
+scale           = 1.0
+scale-with-font = true
+
+[font]
+base-size = 12
+
+[popups]
+background       = "#171920"
+background-alpha = 0.88
+text             = "#e3e5ec"
+border           = "rgba(b4c5f048) rgba(e3e5ec22) 45deg"
+border-alpha     = 1.0
+border-width     = 1
+
+[tooltip]
+background       = "#171920"
+background-alpha = 0.90
+text             = "#e3e5ec"
+border           = "rgba(e3e5ec29)"
+border-alpha     = 1.0
+
+[notifications]
+background       = "#171920"
+background-alpha = 0.88
+text             = "#e3e5ec"
+border           = "rgba(b4c5f050) rgba(cbb8ea28) 45deg"
+border-alpha     = 1.0
+border-width     = 1
+countdown        = "#b4c5f0"
+
+[launcher]
+background                = "#16181f"
+background-alpha          = 0.88
+text                      = "#e3e5ec"
+border                    = "rgba(b4c5f048) rgba(e3e5ec24) 45deg"
+border-alpha              = 1.0
+scrim                     = "#0b0c10"
+scrim-alpha               = 0.42
+selected-background       = "#b4c5f0"
+selected-background-alpha = 0.14
+selected-text             = "#f2f4fa"
+selected-border           = "#b4c5f0"
+selected-border-alpha     = 0.26
+
+[menu]
+background                = "#16181f"
+background-alpha          = 0.90
+text                      = "#e3e5ec"
+border                    = "rgba(b4c5f048) rgba(e3e5ec24) 45deg"
+border-alpha              = 1.0
+scrim                     = "#0b0c10"
+scrim-alpha               = 0.42
+selected-background       = "#b4c5f0"
+selected-background-alpha = 0.14
+selected-text             = "#f2f4fa"
+selected-border           = "#b4c5f0"
+selected-border-alpha     = 0.26
+
+[polkit]
+background       = "#16181f"
+background-alpha = 0.90
+text             = "#e3e5ec"
+text-error       = "#e6a8ae"
+border           = "rgba(b4c5f048) rgba(e3e5ec24) 45deg"
+border-error     = "#e6a8ae"
+border-alpha     = 1.0
+scrim            = "#0b0c10"
+scrim-alpha      = 0.45
+accent           = "#b4c5f0"
+
+[lock]
+background       = "#14151a"
+background-alpha = 0.78
+text             = "#e3e5ec"
+placeholder      = "#8e92a2"
+text-error       = "#e6a8ae"
+border           = "rgba(e3e5ec28)"
+border-active    = "rgba(b4c5f077) rgba(cbb8ea55) 45deg"
+border-error     = "#e6a8ae"
+border-alpha     = 1.0
+selection        = "#b4c5f0"
+selection-alpha  = 0.35
+
+[image-picker]
+text                    = "#e3e5ec"
+selected-border         = "#b4c5f0"
+selected-border-alpha   = 1.0
+unselected-border       = "#e3e5ec"
+unselected-border-alpha = 0.24
