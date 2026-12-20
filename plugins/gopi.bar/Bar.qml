@@ -5,7 +5,6 @@ import Quickshell.Wayland
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
-import QtQuick.Shapes
 import QtQml.Models
 import qs.Commons
 import qs.Commons as Commons
@@ -1948,262 +1947,6 @@ Item {
       }
     }
 
-    // Concave r/unixporn-style inverted corner fillets curving the open
-    // dropdown seamlessly into the bottom edge of the top bar.
-    Item {
-      id: popoutCurveBridge
-
-      readonly property bool hasOpenCard: root.activePopout !== null
-        && !!root.popoutCard
-        && !!barWindow.screen
-        && root.popoutCard.screen === barWindow.screen.name
-        && !root.vertical
-        && root.position === "top"
-        && !root.transparent
-        && root.popoutCard.width > 0
-
-      property real cardX: 0
-      property real cardW: 0
-      property bool animateMove: false
-
-      onHasOpenCardChanged: {
-        if (hasOpenCard) {
-          if (opacity <= 0.01) animateMove = false
-          cardX = root.popoutCard.x
-          cardW = root.popoutCard.width
-          Qt.callLater(function() {
-            if (popoutCurveBridge.hasOpenCard) popoutCurveBridge.animateMove = true
-          })
-        } else {
-          animateMove = false
-        }
-      }
-
-      Connections {
-        target: root
-        function onPopoutCardChanged() {
-          if (!popoutCurveBridge.hasOpenCard || !root.popoutCard) return
-          popoutCurveBridge.cardX = root.popoutCard.x
-          popoutCurveBridge.cardW = root.popoutCard.width
-        }
-      }
-
-      Behavior on cardX {
-        enabled: popoutCurveBridge.animateMove
-        NumberAnimation { duration: Style.duration(220); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
-      }
-      Behavior on cardW {
-        enabled: popoutCurveBridge.animateMove
-        NumberAnimation { duration: Style.duration(220); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
-      }
-
-      readonly property Item activePill: {
-        if (!hasOpenCard || !root.popoutCard) return null
-        var sec = String(root.popoutCard.section || "")
-        if (sec.indexOf("left") !== -1 && barWindow.leftPillItem && barWindow.leftPillItem.visible)
-          return barWindow.leftPillItem
-        if (sec.indexOf("right") !== -1 && barWindow.rightPillItem && barWindow.rightPillItem.visible)
-          return barWindow.rightPillItem
-        if (barWindow.centerPillItem && barWindow.centerPillItem.visible)
-          return barWindow.centerPillItem
-        return null
-      }
-      readonly property real barLeft: activePill ? activePill.x : 0
-      readonly property real barRight: activePill ? (activePill.x + activePill.width) : (barWindow.screen ? barWindow.screen.width : 0)
-      readonly property real barCornerR: barWindow.pillRadius
-      readonly property real barFlatLeft: barLeft + barCornerR
-      readonly property real barFlatRight: barRight - barCornerR
-      readonly property real earR: Math.max(Style.space(12), Style.cornerRadius + Style.space(2))
-      readonly property real cardR: Math.max(0, Math.min(Style.cornerRadius, cardW / 2))
-      readonly property real leftE: Math.max(0, Math.min(earR, cardX - barFlatLeft))
-      readonly property real rightE: Math.max(0, Math.min(earR, barFlatRight - (cardX + cardW)))
-      readonly property bool flareLeft: hasOpenCard && !!activePill && cardX < barFlatLeft
-      readonly property bool flareRight: hasOpenCard && !!activePill && (cardX + cardW) > barFlatRight
-      readonly property real shoulderMax: Style.space(6)
-      readonly property real flareSpan: Style.space(18)
-      readonly property real leftShoulderR: flareLeft ? Math.max(0, Math.min(shoulderMax, barLeft - (cardX + cardR))) : 0
-      readonly property real rightShoulderR: flareRight ? Math.max(0, Math.min(shoulderMax, (cardX + cardW - cardR) - barRight)) : 0
-      readonly property real leftStart: flareLeft ? barLeft : Math.max(barFlatLeft, cardX - leftE)
-      readonly property real rightEnd: flareRight ? barRight : Math.min(barFlatRight, cardX + cardW + rightE)
-      readonly property real barBottomY: barWindow.thickness
-      readonly property real cardGap: (hasOpenCard && root.popoutCard && root.popoutCard.y > barBottomY)
-        ? Math.min(Style.space(16), root.popoutCard.y - barBottomY)
-        : 0
-      readonly property real upPad: shoulderMax + 2
-      readonly property real curveHeight: upPad + cardGap + Math.max(earR, cardR) + 3
-      readonly property color bridgeTopFill: root.glassy ? root.glassBackground : root.background
-      readonly property color bridgeBottomFill: Commons.Color.popups.background
-      readonly property color bridgeStroke: Util.alpha(Commons.Color.foreground, 0.20)
-
-      x: 0
-      y: barBottomY - upPad - 1
-      width: barWindow.width
-      height: curveHeight
-      visible: opacity > 0 && cardW > 0
-      opacity: hasOpenCard ? 1 : 0
-
-      Behavior on opacity {
-        NumberAnimation {
-          duration: Style.duration(popoutCurveBridge.hasOpenCard ? 180 : 120)
-          easing.type: Easing.Bezier
-          easing.bezierCurve: Style.easeOut
-        }
-      }
-
-      Shape {
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-
-        // Unified curved glass neck spanning cardGap + left/right concave fillets or flared shoulders.
-        ShapePath {
-          strokeWidth: 0
-          fillGradient: LinearGradient {
-            x1: 0; y1: popoutCurveBridge.upPad + 1
-            x2: 0; y2: popoutCurveBridge.upPad + 1 + Math.max(popoutCurveBridge.cardGap + popoutCurveBridge.earR, 1)
-            GradientStop { position: 0.0; color: popoutCurveBridge.bridgeTopFill }
-            GradientStop { position: 1.0; color: popoutCurveBridge.bridgeBottomFill }
-          }
-          PathSvg {
-            path: {
-              var b = popoutCurveBridge
-              if (b.cardW <= 0 || !b.activePill) return ""
-              var x0 = b.cardX
-              var xR = b.cardX + b.cardW
-              var y0 = b.upPad + 1
-              var g = b.cardGap
-              var yC = y0 + g
-              var cL = b.cardR
-              var cR = b.cardR
-              var p = []
-
-              // Start at pill bottom-left join and trace down the left side to card top-left.
-              if (!b.flareLeft && b.leftE > 0) {
-                var eL = b.leftE
-                p.push("M", x0 - eL, y0)
-                p.push("C", x0 - eL * 0.35, y0, x0, y0 + (g + eL) * 0.35, x0, yC + eL)
-                if (eL > cL) p.push("V", yC + cL)
-                if (cL > 0) p.push("A", cL, cL, 0, 0, 1, x0 + cL, yC)
-              } else if (b.flareLeft && x0 + cL < b.barLeft) {
-                var sL = b.leftShoulderR
-                var joinL = Math.max(x0 + cL, b.barLeft - b.flareSpan)
-                p.push("M", b.barLeft, y0 - sL)
-                p.push("C", b.barLeft, y0 + g * 0.55, joinL, y0 + g * 0.2, joinL, yC)
-                if (joinL > x0 + cL) p.push("H", x0 + cL)
-                // Wait: only fill above yC across neck; trace straight along yC if cardGap > 0.
-              } else {
-                var topXL = Math.max(b.barLeft, Math.min(b.barFlatLeft, x0 + cL))
-                p.push("M", topXL, y0)
-                p.push("C", topXL, y0 + g * 0.5, x0, y0 + g * 0.5, x0, yC + cL)
-                if (cL > 0) p.push("A", cL, cL, 0, 0, 1, x0 + cL, yC)
-              }
-
-              // Across card top edge at yC to right join.
-              if (!b.flareRight && b.rightE > 0) {
-                var eR = b.rightE
-                p.push("H", xR - cR)
-                if (cR > 0) p.push("A", cR, cR, 0, 0, 1, xR, yC + cR)
-                if (eR > cR) p.push("V", yC + eR)
-                p.push("C", xR, y0 + (g + eR) * 0.35, xR + eR * 0.35, y0, xR + eR, y0)
-              } else if (b.flareRight && xR - cR > b.barRight) {
-                var sR = b.rightShoulderR
-                var joinR = Math.min(xR - cR, b.barRight + b.flareSpan)
-                p.push("H", joinR)
-                p.push("C", joinR, y0 + g * 0.2, b.barRight, y0 + g * 0.55, b.barRight, y0 - sR)
-              } else {
-                var topXR = Math.min(b.barRight, Math.max(b.barFlatRight, xR - cR))
-                p.push("H", xR - cR)
-                if (cR > 0) p.push("A", cR, cR, 0, 0, 1, xR, yC + cR)
-                p.push("C", xR, y0 + g * 0.5, topXR, y0 + g * 0.5, topXR, y0)
-              }
-
-              // Close back along pill bottom edge y0.
-              if (b.flareRight && xR - cR > b.barRight) {
-                p.push("V", y0)
-              }
-              if (b.flareLeft && x0 + cL < b.barLeft) {
-                p.push("H", b.barLeft)
-              }
-              p.push("Z")
-              return p.join(" ")
-            }
-          }
-        }
-
-        // Left outer rim line joining pill to card across the curve/shoulder.
-        ShapePath {
-          strokeWidth: 1
-          strokeColor: popoutCurveBridge.cardW > 0 && popoutCurveBridge.activePill
-            ? popoutCurveBridge.bridgeStroke : "transparent"
-          fillColor: "transparent"
-          PathSvg {
-            path: {
-              var b = popoutCurveBridge
-              if (b.cardW <= 0 || !b.activePill) return ""
-              var x0 = b.cardX
-              var y0 = b.upPad + 1
-              var g = b.cardGap
-              var yC = y0 + g
-              var cL = b.cardR
-              if (!b.flareLeft && b.leftE > 0) {
-                var eL = b.leftE
-                return [
-                  "M", x0 - eL, y0 - 0.5,
-                  "C", x0 - eL * 0.35, y0 - 0.5, x0 + 0.5, y0 + (g + eL) * 0.35, x0 + 0.5, yC + eL
-                ].join(" ")
-              }
-              if (b.flareLeft && x0 + cL < b.barLeft) {
-                var sL = b.leftShoulderR
-                var joinL = Math.max(x0 + cL, b.barLeft - b.flareSpan)
-                var p = []
-                if (cL > 0) p.push("M", x0 + 0.5, yC + cL, "A", cL - 0.5, cL - 0.5, 0, 0, 1, x0 + cL, yC + 0.5)
-                else p.push("M", x0, yC + 0.5)
-                if (joinL > x0 + cL) p.push("H", joinL)
-                p.push("C", joinL, y0 + g * 0.2, b.barLeft + 0.5, y0 + g * 0.55, b.barLeft + 0.5, y0 - sL)
-                return p.join(" ")
-              }
-              return ""
-            }
-          }
-        }
-
-        // Right outer rim line joining pill to card across the curve/shoulder.
-        ShapePath {
-          strokeWidth: 1
-          strokeColor: popoutCurveBridge.cardW > 0 && popoutCurveBridge.activePill
-            ? popoutCurveBridge.bridgeStroke : "transparent"
-          fillColor: "transparent"
-          PathSvg {
-            path: {
-              var b = popoutCurveBridge
-              if (b.cardW <= 0 || !b.activePill) return ""
-              var xR = b.cardX + b.cardW
-              var y0 = b.upPad + 1
-              var g = b.cardGap
-              var yC = y0 + g
-              var cR = b.cardR
-              if (!b.flareRight && b.rightE > 0) {
-                var eR = b.rightE
-                return [
-                  "M", xR + eR, y0 - 0.5,
-                  "C", xR + eR * 0.35, y0 - 0.5, xR - 0.5, y0 + (g + eR) * 0.35, xR - 0.5, yC + eR
-                ].join(" ")
-              }
-              if (b.flareRight && xR - cR > b.barRight) {
-                var sR = b.rightShoulderR
-                var joinR = Math.min(xR - cR, b.barRight + b.flareSpan)
-                var p = ["M", b.barRight - 0.5, y0 - sR]
-                p.push("C", b.barRight - 0.5, y0 + g * 0.55, joinR, y0 + g * 0.2, joinR, yC + 0.5)
-                if (xR - cR > joinR) p.push("H", xR - cR)
-                if (cR > 0) p.push("A", cR - 0.5, cR - 0.5, 0, 0, 1, xR - 0.5, yC + cR)
-                return p.join(" ")
-              }
-              return ""
-            }
-          }
-        }
-      }
-    }
-
     PopupWindow {
       id: tooltipWindow
 
@@ -2289,7 +2032,7 @@ Item {
         WidgetPool { id: horizontalPool }
 
         // Three floating frosted-glass pill islands (left, center, right) with
-        // crisp 1px glass rims and split-seam support for curved dropdowns.
+        // crisp 1px glass rims around all four sides.
         GlassPillSurface {
           id: leftPill
           visible: barWindow.threePillMode && leftModules.width > 0
@@ -2300,13 +2043,6 @@ Item {
           pillColor: root.glassy ? root.glassBackground : root.background
           rimColor: Util.alpha(Commons.Color.foreground, 0.20)
           pillRadius: barWindow.pillRadius
-          splitActive: popoutCurveBridge.opacity > 0.001 && popoutCurveBridge.activePill === leftPill
-          flareLeft: splitActive && popoutCurveBridge.flareLeft
-          flareRight: splitActive && popoutCurveBridge.flareRight
-          leftShoulderR: popoutCurveBridge.leftShoulderR
-          rightShoulderR: popoutCurveBridge.rightShoulderR
-          gapStart: Math.max(pillRadius, popoutCurveBridge.leftStart - x)
-          gapEnd: Math.min(width - pillRadius, popoutCurveBridge.rightEnd - x)
           Component.onCompleted: barWindow.leftPillItem = leftPill
           Component.onDestruction: if (barWindow.leftPillItem === leftPill) barWindow.leftPillItem = null
         }
@@ -2325,13 +2061,6 @@ Item {
           pillColor: root.glassy ? root.glassBackground : root.background
           rimColor: Util.alpha(Commons.Color.foreground, 0.20)
           pillRadius: barWindow.pillRadius
-          splitActive: popoutCurveBridge.opacity > 0.001 && popoutCurveBridge.activePill === centerPill
-          flareLeft: splitActive && popoutCurveBridge.flareLeft
-          flareRight: splitActive && popoutCurveBridge.flareRight
-          leftShoulderR: popoutCurveBridge.leftShoulderR
-          rightShoulderR: popoutCurveBridge.rightShoulderR
-          gapStart: Math.max(pillRadius, popoutCurveBridge.leftStart - x)
-          gapEnd: Math.min(width - pillRadius, popoutCurveBridge.rightEnd - x)
           Component.onCompleted: barWindow.centerPillItem = centerPill
           Component.onDestruction: if (barWindow.centerPillItem === centerPill) barWindow.centerPillItem = null
 
@@ -2349,13 +2078,6 @@ Item {
           pillColor: root.glassy ? root.glassBackground : root.background
           rimColor: Util.alpha(Commons.Color.foreground, 0.20)
           pillRadius: barWindow.pillRadius
-          splitActive: popoutCurveBridge.opacity > 0.001 && popoutCurveBridge.activePill === rightPill
-          flareLeft: splitActive && popoutCurveBridge.flareLeft
-          flareRight: splitActive && popoutCurveBridge.flareRight
-          leftShoulderR: popoutCurveBridge.leftShoulderR
-          rightShoulderR: popoutCurveBridge.rightShoulderR
-          gapStart: Math.max(pillRadius, popoutCurveBridge.leftStart - x)
-          gapEnd: Math.min(width - pillRadius, popoutCurveBridge.rightEnd - x)
           Component.onCompleted: barWindow.rightPillItem = rightPill
           Component.onDestruction: if (barWindow.rightPillItem === rightPill) barWindow.rightPillItem = null
         }
@@ -2688,84 +2410,17 @@ Item {
     }
   }
 
-  component GlassPillSurface: Item {
+  component GlassPillSurface: Rectangle {
     id: pillRoot
 
     property color pillColor: "#14151a"
     property color rimColor: "#33e3e5ec"
     property real pillRadius: 12
-    property bool splitActive: false
-    property bool flareLeft: false
-    property bool flareRight: false
-    property real leftShoulderR: 0
-    property real rightShoulderR: 0
-    property real gapStart: 0
-    property real gapEnd: 0
 
-    Rectangle {
-      anchors.fill: parent
-      color: pillRoot.pillColor
-      topLeftRadius: pillRoot.pillRadius
-      topRightRadius: pillRoot.pillRadius
-      bottomLeftRadius: pillRoot.flareLeft ? 0 : pillRoot.pillRadius
-      bottomRightRadius: pillRoot.flareRight ? 0 : pillRoot.pillRadius
-    }
-
-    Shape {
-      anchors.fill: parent
-      preferredRendererType: Shape.CurveRenderer
-
-      ShapePath {
-        strokeWidth: 1
-        strokeColor: pillRoot.rimColor
-        fillColor: "transparent"
-        PathSvg {
-          path: {
-            var w = pillRoot.width
-            var h = pillRoot.height
-            if (w <= 2 || h <= 2) return ""
-            var r = Math.min(pillRoot.pillRadius, Math.min(w, h) / 2)
-            var arcR = Math.max(0.5, r - 0.5)
-            if (pillRoot.splitActive) {
-              var gs = Math.max(r, pillRoot.gapStart)
-              var ge = Math.min(w - r, pillRoot.gapEnd)
-              var p = []
-              if (pillRoot.flareRight) {
-                p.push("M", w - 0.5, Math.max(r, h - pillRoot.rightShoulderR))
-              } else {
-                p.push("M", ge, h - 0.5)
-                if (w - r > ge) p.push("H", w - r)
-                p.push("A", arcR, arcR, 0, 0, 0, w - 0.5, h - r)
-              }
-              if (h - r > r) p.push("V", r)
-              p.push("A", arcR, arcR, 0, 0, 0, w - r, 0.5)
-              if (w - r > r) p.push("H", r)
-              p.push("A", arcR, arcR, 0, 0, 0, 0.5, r)
-              if (pillRoot.flareLeft) {
-                p.push("V", Math.max(r, h - pillRoot.leftShoulderR))
-              } else {
-                if (h - r > r) p.push("V", h - r)
-                p.push("A", arcR, arcR, 0, 0, 0, r, h - 0.5)
-                if (gs > r) p.push("H", gs)
-              }
-              return p.join(" ")
-            }
-            return [
-              "M", r, 0.5,
-              "H", w - r,
-              "A", arcR, arcR, 0, 0, 1, w - 0.5, r,
-              "V", h - r,
-              "A", arcR, arcR, 0, 0, 1, w - r, h - 0.5,
-              "H", r,
-              "A", arcR, arcR, 0, 0, 1, 0.5, h - r,
-              "V", r,
-              "A", arcR, arcR, 0, 0, 1, r, 0.5,
-              "Z"
-            ].join(" ")
-          }
-        }
-      }
-    }
+    color: pillRoot.pillColor
+    radius: pillRoot.pillRadius
+    border.width: 1
+    border.color: pillRoot.rimColor
   }
 
   component LeftModules: ModuleList {
