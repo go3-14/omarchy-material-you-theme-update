@@ -1,10 +1,12 @@
--- Tonal Glass: subtle frosted blur, soft Material You rounded corners, and gentle shadows.
-local active_border_color = { colors = { "rgba(b4c5f099)", "rgba(cbb8ea66)" }, angle = 45 }
-local inactive_border_color = "rgba(6e738544)"
+-- Tonal Glass: 1px translucent glass window rims, balanced spacing, soft rounding, and frosted blur.
+local active_border_color = { colors = { "rgba(b4c5f066)", "rgba(e3e5ec30)" }, angle = 45 }
+local inactive_border_color = "rgba(e3e5ec1a)"
 
 hl.config({
   general = {
-    gaps_out = { top = 0, right = 8, bottom = 8, left = 8 },
+    border_size = 1,
+    gaps_in = 6,
+    gaps_out = 10,
     col = {
       active_border = active_border_color,
       inactive_border = inactive_border_color,
