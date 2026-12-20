@@ -4,8 +4,8 @@ A subtle frosted-glass Omarchy theme with a muted Material You tonal palette, so
 
 ## Contents
 
-- `themes/tonal-glass/` — Custom Omarchy theme (`colors.toml`, `shell.toml`, `hyprland.lua`, `icons.theme`, `preview.png`, and `backgrounds/`), attaching popups flush to the top bar with a topless frosted border.
-- `plugins/gopi.bar/` — Cloned `omarchy.bar` plugin featuring a slightly centered top-bar island with free side margins, subtle Material You pill hover/press states, frosted click-pulse animations, and concave inverted corner curves that flow open dropdowns seamlessly into the top bar.
+- `themes/tonal-glass/` — Custom Omarchy theme (`colors.toml`, `shell.toml`, `hyprland.lua`, `icons.theme`, `preview.png`, and `backgrounds/`) featuring translucent `0.42`-alpha frosted glass pills, crisp `1px` glass rims, and slightly denser `0.68`-alpha dropdown surfaces.
+- `plugins/gopi.bar/` — Cloned `omarchy.bar` plugin rendering three floating frosted-glass capsule islands (left, center, right) with Material You pill hover/press animations, frosted click ripples, and curved concave/flared dropdown transitions into the active pill.
 - `install.sh` — Installs the theme (and optionally the bar plugin) into `~/.config/omarchy/` and applies **Tonal Glass**.
 
 ## Install

@@ -762,9 +762,11 @@ Item {
   // cutout leaves a sliver of every window peeking out beside the camera, so
   // the cutout is this panel's minimum sensible top-bar height. An
   // intentionally taller bar still wins.
+  readonly property int topPillOffset: (!root.vertical && root.position === "top" && !root.transparent) ? Style.space(8) : 0
+
   function thicknessFor(screen) {
     if (root.vertical || !screen) return root.barSize
-    return Math.max(root.barSize, BarModel.notchFloor(root.displayCutouts, root.position, screen.name, screen.width, screen.height, screen.devicePixelRatio, root.panelModeFor(screen), Style.bar.notchHeight))
+    return Math.max(root.barSize, BarModel.notchFloor(root.displayCutouts, root.position, screen.name, screen.width, screen.height, screen.devicePixelRatio, root.panelModeFor(screen), Style.bar.notchHeight)) + root.topPillOffset
   }
 
   // Each screen's bar thickness, by screen name: barSize, or more where a notch
@@ -1814,7 +1816,7 @@ Item {
     // every layer on the monitor back above whenever a window on any other
     // workspace leaves fullscreen, or the layer remaps. The invisible strip
     // would then take the clicks meant for the top of the fullscreen window.
-    mask: dragActive ? null : (underFullscreen ? noInputRegion : stripInputRegion)
+    mask: dragActive ? null : (underFullscreen ? noInputRegion : (threePillMode ? threePillInputRegion : stripInputRegion))
 
     Region {
       id: stripInputRegion
@@ -1822,16 +1824,24 @@ Item {
     }
 
     Region {
+      id: threePillInputRegion
+      Region { item: barWindow.leftPillItem && barWindow.leftPillItem.visible ? barWindow.leftPillItem : null }
+      Region { item: barWindow.centerPillItem && barWindow.centerPillItem.visible ? barWindow.centerPillItem : null }
+      Region { item: barWindow.rightPillItem && barWindow.rightPillItem.visible ? barWindow.rightPillItem : null }
+    }
+
+    Region {
       id: noInputRegion
     }
 
     readonly property Item stripItem: barStrip
-    readonly property int sideInset: (!root.vertical && root.position === "top" && !root.transparent && screen && screen.width > Style.space(900))
-      ? Style.space(56)
-      : 0
-    readonly property real barCornerR: sideInset > 0
-      ? Math.max(0, Math.min(Style.cornerRadius > 0 ? Style.cornerRadius : Style.space(10), Math.floor(barWindow.thickness / 2)))
-      : 0
+    readonly property bool threePillMode: !root.vertical && root.position === "top" && !root.transparent
+    readonly property int pillSideMargin: Style.space(10)
+    readonly property int pillPadX: Style.space(8)
+    readonly property real pillRadius: Math.max(0, Math.min(Style.cornerRadius > 0 ? Style.cornerRadius : Style.space(12), Math.floor(root.barSize / 2)))
+    property Item leftPillItem: null
+    property Item centerPillItem: null
+    property Item rightPillItem: null
 
     function triggerStripPulse(localX, localY) {
       if (Style.duration(240) <= 0) return
@@ -1840,114 +1850,31 @@ Item {
       barClickRippleAnim.restart()
     }
 
-    // The bar itself, along its screen edge (slightly centered on top when sideInset > 0).
+    // The bar itself, along its screen edge (floats down by topPillOffset on top).
     Item {
       id: barStrip
 
-      x: root.position === "right" ? parent.width - barWindow.thickness : barWindow.sideInset
-      y: root.position === "bottom" ? parent.height - barWindow.thickness : 0
-      width: root.vertical ? barWindow.thickness : Math.max(0, parent.width - barWindow.sideInset * 2)
-      height: root.vertical ? parent.height : barWindow.thickness
+      x: root.position === "right" ? parent.width - barWindow.thickness : 0
+      y: root.position === "bottom" ? parent.height - barWindow.thickness : root.topPillOffset
+      width: root.vertical ? barWindow.thickness : parent.width
+      height: root.vertical ? parent.height : (barWindow.thickness - root.topPillOffset)
       clip: true
 
       Rectangle {
         anchors.fill: parent
+        visible: !barWindow.threePillMode
         color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
-        topLeftRadius: 0
-        topRightRadius: 0
-        bottomLeftRadius: barWindow.barCornerR
-        bottomRightRadius: barWindow.barCornerR
       }
 
-      // Subtle glass rim along the bar edges facing the desktop (left/bottom/right
-      // when centered with rounded bottom corners), split cleanly around an open
-      // curved top-bar dropdown so the border flows continuously.
-      Item {
-        visible: !root.transparent
-        anchors.fill: parent
-
-        readonly property bool splitActive: !root.vertical && root.position === "top" && popoutCurveBridge.opacity > 0.001
-        readonly property real gapStart: Math.max(barWindow.barCornerR, popoutCurveBridge.leftStart - barStrip.x)
-        readonly property real gapEnd: Math.min(width - barWindow.barCornerR, popoutCurveBridge.rightEnd - barStrip.x)
-        readonly property color rimColor: Util.alpha(Commons.Color.foreground, 0.12)
-
-        Shape {
-          anchors.fill: parent
-          visible: !root.vertical && root.position === "top"
-          preferredRendererType: Shape.CurveRenderer
-
-          // Left side -> bottom-left corner -> bottom edge up to gapStart (or full bottom if no split).
-          ShapePath {
-            strokeWidth: 1
-            strokeColor: parent.parent.rimColor
-            fillColor: "transparent"
-            PathSvg {
-              path: {
-                var w = barStrip.width
-                var h = barStrip.height
-                var r = barWindow.barCornerR
-                var p = []
-                if (barWindow.sideInset > 0) {
-                  p.push("M", 0.5, 0)
-                  if (r > 0) {
-                    p.push("V", h - r)
-                    p.push("A", r - 0.5, r - 0.5, 0, 0, 0, r, h - 0.5)
-                  } else {
-                    p.push("V", h - 0.5)
-                  }
-                } else {
-                  p.push("M", 0, h - 0.5)
-                }
-
-                if (parent.parent.splitActive && parent.parent.gapEnd > parent.parent.gapStart) {
-                  if (parent.parent.gapStart > r) p.push("H", parent.parent.gapStart)
-                } else {
-                  p.push("H", w - r)
-                  if (barWindow.sideInset > 0) {
-                    if (r > 0) p.push("A", r - 0.5, r - 0.5, 0, 0, 0, w - 0.5, h - r)
-                    p.push("V", 0)
-                  }
-                }
-                return p.join(" ")
-              }
-            }
-          }
-
-          // Right portion after dropdown gap -> bottom-right corner -> right side.
-          ShapePath {
-            strokeWidth: 1
-            strokeColor: parent.parent.splitActive && parent.parent.gapEnd > parent.parent.gapStart
-              ? parent.parent.rimColor : "transparent"
-            fillColor: "transparent"
-            PathSvg {
-              path: {
-                var item = parent.parent
-                if (!item.splitActive || item.gapEnd <= item.gapStart) return ""
-                var w = barStrip.width
-                var h = barStrip.height
-                var r = barWindow.barCornerR
-                var p = ["M", item.gapEnd, h - 0.5]
-                if (w - r > item.gapEnd) p.push("H", w - r)
-                if (barWindow.sideInset > 0) {
-                  if (r > 0) p.push("A", r - 0.5, r - 0.5, 0, 0, 0, w - 0.5, h - r)
-                  p.push("V", 0)
-                }
-                return p.join(" ")
-              }
-            }
-          }
-        }
-
-        // Fallback single-edge rim for bottom/vertical bar positions.
-        Rectangle {
-          visible: root.vertical || root.position !== "top"
-          color: Commons.Color.foreground
-          opacity: 0.12
-          x: root.position === "right" ? 0 : (root.position === "left" ? parent.width - 1 : 0)
-          y: root.position === "bottom" ? 0 : (root.position === "top" ? parent.height - 1 : 0)
-          width: root.vertical ? 1 : parent.width
-          height: root.vertical ? parent.height : 1
-        }
+      // Single-edge rim for non-top or vertical bar orientations.
+      Rectangle {
+        visible: !barWindow.threePillMode && !root.transparent
+        color: Commons.Color.foreground
+        opacity: 0.20
+        x: root.position === "right" ? 0 : (root.position === "left" ? parent.width - 1 : 0)
+        y: root.position === "bottom" ? 0 : (root.position === "top" ? parent.height - 1 : 0)
+        width: root.vertical ? 1 : parent.width
+        height: root.vertical ? parent.height : 1
       }
 
       // Subtle frosted ripple when clicking empty space on the bar.
@@ -2070,23 +1997,42 @@ Item {
         NumberAnimation { duration: Style.duration(220); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut }
       }
 
-      readonly property real barLeft: barStrip.x
-      readonly property real barRight: barStrip.x + barStrip.width
-      readonly property real barFlatLeft: barLeft + barWindow.barCornerR
-      readonly property real barFlatRight: barRight - barWindow.barCornerR
-      readonly property real earR: Math.max(Style.space(14), Style.cornerRadius + Style.space(2))
+      readonly property Item activePill: {
+        if (!hasOpenCard || !root.popoutCard) return null
+        var sec = String(root.popoutCard.section || "")
+        if (sec.indexOf("left") !== -1 && barWindow.leftPillItem && barWindow.leftPillItem.visible)
+          return barWindow.leftPillItem
+        if (sec.indexOf("right") !== -1 && barWindow.rightPillItem && barWindow.rightPillItem.visible)
+          return barWindow.rightPillItem
+        if (barWindow.centerPillItem && barWindow.centerPillItem.visible)
+          return barWindow.centerPillItem
+        return null
+      }
+      readonly property real barLeft: activePill ? activePill.x : 0
+      readonly property real barRight: activePill ? (activePill.x + activePill.width) : (barWindow.screen ? barWindow.screen.width : 0)
+      readonly property real barCornerR: barWindow.pillRadius
+      readonly property real barFlatLeft: barLeft + barCornerR
+      readonly property real barFlatRight: barRight - barCornerR
+      readonly property real earR: Math.max(Style.space(12), Style.cornerRadius + Style.space(2))
       readonly property real cardR: Math.max(0, Math.min(Style.cornerRadius, cardW / 2))
       readonly property real leftE: Math.max(0, Math.min(earR, cardX - barFlatLeft))
       readonly property real rightE: Math.max(0, Math.min(earR, barFlatRight - (cardX + cardW)))
-      readonly property real leftStart: Math.max(barFlatLeft, cardX - leftE)
-      readonly property real rightEnd: Math.min(barFlatRight, cardX + cardW + rightE)
+      readonly property bool flareLeft: hasOpenCard && !!activePill && cardX < barFlatLeft
+      readonly property bool flareRight: hasOpenCard && !!activePill && (cardX + cardW) > barFlatRight
+      readonly property real shoulderMax: Style.space(10)
+      readonly property real leftShoulderR: flareLeft ? Math.max(0, Math.min(shoulderMax, barLeft - (cardX + cardR))) : 0
+      readonly property real rightShoulderR: flareRight ? Math.max(0, Math.min(shoulderMax, (cardX + cardW - cardR) - barRight)) : 0
+      readonly property real leftStart: flareLeft ? barLeft : Math.max(barFlatLeft, cardX - leftE)
+      readonly property real rightEnd: flareRight ? barRight : Math.min(barFlatRight, cardX + cardW + rightE)
       readonly property real barBottomY: barWindow.thickness
-      readonly property real curveHeight: Math.max(earR, cardR) + 3
-      readonly property color bridgeFill: root.glassy ? root.glassBackground : root.background
-      readonly property color bridgeStroke: Util.alpha(Commons.Color.foreground, 0.12)
+      readonly property real upPad: shoulderMax + 2
+      readonly property real curveHeight: upPad + Math.max(earR, cardR) + 3
+      readonly property color bridgeTopFill: root.glassy ? root.glassBackground : root.background
+      readonly property color bridgeBottomFill: Commons.Color.popups.background
+      readonly property color bridgeStroke: Util.alpha(Commons.Color.foreground, 0.20)
 
       x: 0
-      y: barBottomY - 1
+      y: barBottomY - upPad - 1
       width: barWindow.width
       height: curveHeight
       visible: opacity > 0 && cardW > 0
@@ -2104,16 +2050,21 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
-        // Left concave fillet + top-left corner fill.
+        // Left concave fillet (when card inside pill) OR outward shoulder flare (when card wider than pill).
         ShapePath {
           strokeWidth: 0
-          fillColor: popoutCurveBridge.bridgeFill
+          fillGradient: LinearGradient {
+            x1: 0; y1: popoutCurveBridge.upPad + 1
+            x2: 0; y2: popoutCurveBridge.curveHeight
+            GradientStop { position: 0.0; color: popoutCurveBridge.bridgeTopFill }
+            GradientStop { position: 1.0; color: popoutCurveBridge.bridgeBottomFill }
+          }
           PathSvg {
             path: {
               var b = popoutCurveBridge
               if (b.cardW <= 0) return ""
               var x0 = b.cardX
-              var y0 = 1
+              var y0 = b.upPad + 1
               var cL = b.cardR
               var eL = b.leftE
               var p = []
@@ -2124,6 +2075,13 @@ Item {
                 if (eL > cL) p.push("V", y0 + eL)
                 p.push("A", eL, eL, 0, 0, 0, x0 - eL, y0)
                 p.push("Z")
+              } else if (b.flareLeft && b.leftShoulderR > 1) {
+                var sL = b.leftShoulderR
+                p.push("M", b.barLeft - sL, y0)
+                p.push("H", b.barLeft)
+                p.push("V", y0 - sL)
+                p.push("A", sL, sL, 0, 0, 1, b.barLeft - sL, y0)
+                p.push("Z")
               } else if (cL > 0 && x0 >= b.barLeft && x0 + cL <= b.barFlatRight) {
                 p.push("M", x0, y0, "H", x0 + cL, "A", cL, cL, 0, 0, 0, x0, y0 + cL, "Z")
               }
@@ -2132,16 +2090,21 @@ Item {
           }
         }
 
-        // Right concave fillet + top-right corner fill.
+        // Right concave fillet (when card inside pill) OR outward shoulder flare (when card wider than pill).
         ShapePath {
           strokeWidth: 0
-          fillColor: popoutCurveBridge.bridgeFill
+          fillGradient: LinearGradient {
+            x1: 0; y1: popoutCurveBridge.upPad + 1
+            x2: 0; y2: popoutCurveBridge.curveHeight
+            GradientStop { position: 0.0; color: popoutCurveBridge.bridgeTopFill }
+            GradientStop { position: 1.0; color: popoutCurveBridge.bridgeBottomFill }
+          }
           PathSvg {
             path: {
               var b = popoutCurveBridge
               if (b.cardW <= 0) return ""
               var xR = b.cardX + b.cardW
-              var y0 = 1
+              var y0 = b.upPad + 1
               var cR = b.cardR
               var eR = b.rightE
               var p = []
@@ -2152,6 +2115,13 @@ Item {
                 if (eR > cR) p.push("V", y0 + cR)
                 if (cR > 0) p.push("A", cR, cR, 0, 0, 0, xR - cR, y0)
                 p.push("Z")
+              } else if (b.flareRight && b.rightShoulderR > 1) {
+                var sR = b.rightShoulderR
+                p.push("M", b.barRight, y0 - sR)
+                p.push("V", y0)
+                p.push("H", b.barRight + sR)
+                p.push("A", sR, sR, 0, 0, 1, b.barRight, y0 - sR)
+                p.push("Z")
               } else if (cR > 0 && xR <= b.barRight && xR - cR >= b.barFlatLeft) {
                 p.push("M", xR - cR, y0, "H", xR, "V", y0 + cR, "A", cR, cR, 0, 0, 0, xR - cR, y0, "Z")
               }
@@ -2160,12 +2130,10 @@ Item {
           }
         }
 
-        // Top rim cap for any portion of a wide edge dropdown that overhangs past barLeft/barRight.
+        // Top rim cap & flared shoulder arc for wide dropdowns overhanging past activePill.
         ShapePath {
           strokeWidth: 1
-          strokeColor: popoutCurveBridge.cardW > 0
-            && (popoutCurveBridge.cardX < popoutCurveBridge.barFlatLeft
-              || popoutCurveBridge.cardX + popoutCurveBridge.cardW > popoutCurveBridge.barFlatRight)
+          strokeColor: popoutCurveBridge.cardW > 0 && (popoutCurveBridge.flareLeft || popoutCurveBridge.flareRight)
             ? popoutCurveBridge.bridgeStroke : "transparent"
           fillColor: "transparent"
           PathSvg {
@@ -2174,25 +2142,36 @@ Item {
               if (b.cardW <= 0) return ""
               var x0 = b.cardX
               var xR = b.cardX + b.cardW
+              var y0 = b.upPad + 1
               var r = b.cardR
               var p = []
-              if (x0 < b.barFlatLeft) {
-                var endL = Math.min(b.barLeft, xR - r)
-                if (r > 0 && x0 + r <= b.barLeft) {
-                  p.push("M", x0 + 0.5, 1 + r, "A", r - 0.5, r - 0.5, 0, 0, 1, x0 + r, 1.5)
-                  if (endL > x0 + r) p.push("H", endL)
-                } else if (endL > x0) {
-                  p.push("M", x0, 1.5, "H", endL)
+              if (b.flareLeft && x0 < b.barLeft) {
+                var sL = b.leftShoulderR
+                var joinL = b.barLeft - sL
+                if (r > 0 && x0 + r <= joinL) {
+                  p.push("M", x0 + 0.5, y0 + r, "A", r - 0.5, r - 0.5, 0, 0, 1, x0 + r, y0 + 0.5)
+                  if (joinL > x0 + r) p.push("H", joinL)
+                } else if (joinL > x0) {
+                  p.push("M", x0, y0 + 0.5, "H", joinL)
+                }
+                if (sL > 1) {
+                  p.push("A", sL, sL, 0, 0, 0, b.barLeft + 0.5, y0 - sL)
                 }
               }
-              if (xR > b.barFlatRight) {
-                var startR = Math.max(b.barRight, x0 + r)
-                if (r > 0 && xR - r >= b.barRight) {
-                  p.push("M", startR, 1.5)
-                  if (xR - r > startR) p.push("H", xR - r)
-                  p.push("A", r - 0.5, r - 0.5, 0, 0, 1, xR - 0.5, 1 + r)
-                } else if (xR > startR) {
-                  p.push("M", startR, 1.5, "H", xR)
+              if (b.flareRight && xR > b.barRight) {
+                var sR = b.rightShoulderR
+                var joinR = b.barRight + sR
+                if (sR > 1) {
+                  p.push("M", b.barRight - 0.5, y0 - sR)
+                  p.push("A", sR, sR, 0, 0, 0, joinR, y0 + 0.5)
+                } else {
+                  p.push("M", b.barRight, y0 + 0.5)
+                }
+                if (r > 0 && xR - r >= joinR) {
+                  if (xR - r > joinR) p.push("H", xR - r)
+                  p.push("A", r - 0.5, r - 0.5, 0, 0, 1, xR - 0.5, y0 + r)
+                } else if (xR > joinR) {
+                  p.push("H", xR)
                 }
               }
               return p.join(" ")
@@ -2200,7 +2179,7 @@ Item {
           }
         }
 
-        // Left concave outer rim line joining bar bottom edge to card left border.
+        // Left concave outer rim line joining pill bottom edge to card left border.
         ShapePath {
           strokeWidth: 1
           strokeColor: popoutCurveBridge.leftE > 0 ? popoutCurveBridge.bridgeStroke : "transparent"
@@ -2210,13 +2189,14 @@ Item {
               var b = popoutCurveBridge
               if (b.leftE <= 0 || b.cardW <= 0) return ""
               var x0 = b.cardX
+              var y0 = b.upPad + 1
               var eL = b.leftE
-              return ["M", x0 - eL, 0.5, "A", eL, eL, 0, 0, 1, x0 + 0.5, 1 + eL].join(" ")
+              return ["M", x0 - eL, y0 - 0.5, "A", eL, eL, 0, 0, 1, x0 + 0.5, y0 + eL].join(" ")
             }
           }
         }
 
-        // Right concave outer rim line joining bar bottom edge to card right border.
+        // Right concave outer rim line joining pill bottom edge to card right border.
         ShapePath {
           strokeWidth: 1
           strokeColor: popoutCurveBridge.rightE > 0 ? popoutCurveBridge.bridgeStroke : "transparent"
@@ -2226,8 +2206,9 @@ Item {
               var b = popoutCurveBridge
               if (b.rightE <= 0 || b.cardW <= 0) return ""
               var xR = b.cardX + b.cardW
+              var y0 = b.upPad + 1
               var eR = b.rightE
-              return ["M", xR + eR, 0.5, "A", eR, eR, 0, 0, 0, xR - 0.5, 1 + eR].join(" ")
+              return ["M", xR + eR, y0 - 0.5, "A", eR, eR, 0, 0, 0, xR - 0.5, y0 + eR].join(" ")
             }
           }
         }
@@ -2318,7 +2299,80 @@ Item {
 
         WidgetPool { id: horizontalPool }
 
+        // Three floating frosted-glass pill islands (left, center, right) with
+        // crisp 1px glass rims and split-seam support for curved dropdowns.
+        GlassPillSurface {
+          id: leftPill
+          visible: barWindow.threePillMode && leftModules.width > 0
+          x: barWindow.pillSideMargin
+          y: 0
+          width: leftModules.width > 0 ? leftModules.width + barWindow.pillPadX * 2 : 0
+          height: parent.height
+          pillColor: root.glassy ? root.glassBackground : root.background
+          rimColor: Util.alpha(Commons.Color.foreground, 0.20)
+          pillRadius: barWindow.pillRadius
+          splitActive: popoutCurveBridge.opacity > 0.001 && popoutCurveBridge.activePill === leftPill
+          flareLeft: splitActive && popoutCurveBridge.flareLeft
+          flareRight: splitActive && popoutCurveBridge.flareRight
+          leftShoulderR: popoutCurveBridge.leftShoulderR
+          rightShoulderR: popoutCurveBridge.rightShoulderR
+          gapStart: Math.max(pillRadius, popoutCurveBridge.leftStart - x)
+          gapEnd: Math.min(width - pillRadius, popoutCurveBridge.rightEnd - x)
+          Component.onCompleted: barWindow.leftPillItem = leftPill
+          Component.onDestruction: if (barWindow.leftPillItem === leftPill) barWindow.leftPillItem = null
+        }
+
+        GlassPillSurface {
+          id: centerPill
+          visible: barWindow.threePillMode && width > 0
+          x: centerModules.contentRight > centerModules.contentLeft
+            ? Math.round(centerModules.contentLeft - barWindow.pillPadX)
+            : 0
+          y: 0
+          width: centerModules.contentRight > centerModules.contentLeft
+            ? Math.round(centerModules.contentRight - centerModules.contentLeft + barWindow.pillPadX * 2)
+            : 0
+          height: parent.height
+          pillColor: root.glassy ? root.glassBackground : root.background
+          rimColor: Util.alpha(Commons.Color.foreground, 0.20)
+          pillRadius: barWindow.pillRadius
+          splitActive: popoutCurveBridge.opacity > 0.001 && popoutCurveBridge.activePill === centerPill
+          flareLeft: splitActive && popoutCurveBridge.flareLeft
+          flareRight: splitActive && popoutCurveBridge.flareRight
+          leftShoulderR: popoutCurveBridge.leftShoulderR
+          rightShoulderR: popoutCurveBridge.rightShoulderR
+          gapStart: Math.max(pillRadius, popoutCurveBridge.leftStart - x)
+          gapEnd: Math.min(width - pillRadius, popoutCurveBridge.rightEnd - x)
+          Component.onCompleted: barWindow.centerPillItem = centerPill
+          Component.onDestruction: if (barWindow.centerPillItem === centerPill) barWindow.centerPillItem = null
+
+          Behavior on x { NumberAnimation { duration: Style.duration(160); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+          Behavior on width { NumberAnimation { duration: Style.duration(160); easing.type: Easing.Bezier; easing.bezierCurve: Style.easeOut } }
+        }
+
+        GlassPillSurface {
+          id: rightPill
+          visible: barWindow.threePillMode && rightModules.width > 0
+          x: parent.width - barWindow.pillSideMargin - width
+          y: 0
+          width: rightModules.width > 0 ? rightModules.width + barWindow.pillPadX * 2 : 0
+          height: parent.height
+          pillColor: root.glassy ? root.glassBackground : root.background
+          rimColor: Util.alpha(Commons.Color.foreground, 0.20)
+          pillRadius: barWindow.pillRadius
+          splitActive: popoutCurveBridge.opacity > 0.001 && popoutCurveBridge.activePill === rightPill
+          flareLeft: splitActive && popoutCurveBridge.flareLeft
+          flareRight: splitActive && popoutCurveBridge.flareRight
+          leftShoulderR: popoutCurveBridge.leftShoulderR
+          rightShoulderR: popoutCurveBridge.rightShoulderR
+          gapStart: Math.max(pillRadius, popoutCurveBridge.leftStart - x)
+          gapEnd: Math.min(width - pillRadius, popoutCurveBridge.rightEnd - x)
+          Component.onCompleted: barWindow.rightPillItem = rightPill
+          Component.onDestruction: if (barWindow.rightPillItem === rightPill) barWindow.rightPillItem = null
+        }
+
         CenterModules {
+          id: centerModules
           anchors.fill: parent
           window: barWindow
           pool: horizontalPool
@@ -2326,10 +2380,11 @@ Item {
         }
 
         LeftModules {
+          id: leftModules
           window: barWindow
           pool: horizontalPool
           anchors.left: parent.left
-          anchors.leftMargin: Style.space(8)
+          anchors.leftMargin: barWindow.threePillMode ? (barWindow.pillSideMargin + barWindow.pillPadX) : Style.space(8)
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -2338,7 +2393,7 @@ Item {
           pool: horizontalPool
           id: rightModules
           anchors.right: parent.right
-          anchors.rightMargin: Style.space(8)
+          anchors.rightMargin: barWindow.threePillMode ? (barWindow.pillSideMargin + barWindow.pillPadX) : Style.space(8)
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -2644,6 +2699,86 @@ Item {
     }
   }
 
+  component GlassPillSurface: Item {
+    id: pillRoot
+
+    property color pillColor: "#14151a"
+    property color rimColor: "#33e3e5ec"
+    property real pillRadius: 12
+    property bool splitActive: false
+    property bool flareLeft: false
+    property bool flareRight: false
+    property real leftShoulderR: 0
+    property real rightShoulderR: 0
+    property real gapStart: 0
+    property real gapEnd: 0
+
+    Rectangle {
+      anchors.fill: parent
+      color: pillRoot.pillColor
+      topLeftRadius: pillRoot.pillRadius
+      topRightRadius: pillRoot.pillRadius
+      bottomLeftRadius: pillRoot.flareLeft ? 0 : pillRoot.pillRadius
+      bottomRightRadius: pillRoot.flareRight ? 0 : pillRoot.pillRadius
+    }
+
+    Shape {
+      anchors.fill: parent
+      preferredRendererType: Shape.CurveRenderer
+
+      ShapePath {
+        strokeWidth: 1
+        strokeColor: pillRoot.rimColor
+        fillColor: "transparent"
+        PathSvg {
+          path: {
+            var w = pillRoot.width
+            var h = pillRoot.height
+            if (w <= 2 || h <= 2) return ""
+            var r = Math.min(pillRoot.pillRadius, Math.min(w, h) / 2)
+            var arcR = Math.max(0.5, r - 0.5)
+            if (pillRoot.splitActive) {
+              var gs = Math.max(r, pillRoot.gapStart)
+              var ge = Math.min(w - r, pillRoot.gapEnd)
+              var p = []
+              if (pillRoot.flareRight) {
+                p.push("M", w - 0.5, Math.max(r, h - pillRoot.rightShoulderR))
+              } else {
+                p.push("M", ge, h - 0.5)
+                if (w - r > ge) p.push("H", w - r)
+                p.push("A", arcR, arcR, 0, 0, 0, w - 0.5, h - r)
+              }
+              if (h - r > r) p.push("V", r)
+              p.push("A", arcR, arcR, 0, 0, 0, w - r, 0.5)
+              if (w - r > r) p.push("H", r)
+              p.push("A", arcR, arcR, 0, 0, 0, 0.5, r)
+              if (pillRoot.flareLeft) {
+                p.push("V", Math.max(r, h - pillRoot.leftShoulderR))
+              } else {
+                if (h - r > r) p.push("V", h - r)
+                p.push("A", arcR, arcR, 0, 0, 0, r, h - 0.5)
+                if (gs > r) p.push("H", gs)
+              }
+              return p.join(" ")
+            }
+            return [
+              "M", r, 0.5,
+              "H", w - r,
+              "A", arcR, arcR, 0, 0, 1, w - 0.5, r,
+              "V", h - r,
+              "A", arcR, arcR, 0, 0, 1, w - r, h - 0.5,
+              "H", r,
+              "A", arcR, arcR, 0, 0, 1, 0.5, h - r,
+              "V", r,
+              "A", arcR, arcR, 0, 0, 1, r, 0.5,
+              "Z"
+            ].join(" ")
+          }
+        }
+      }
+    }
+  }
+
   component LeftModules: ModuleList {
     keys: root.layoutWidgets.sections.left
     region: "left"
@@ -2666,10 +2801,13 @@ Item {
     // False where a display notch has moved the center sections beside the
     // right one.
     property bool drawn: true
+    readonly property real contentLeft: centerSections.contentLeft
+    readonly property real contentRight: centerSections.contentRight
 
     CenterGestureArea { anchors.fill: parent }
 
     CenterSections {
+      id: centerSections
       anchors.fill: parent
       window: centerRoot.window
       pool: centerRoot.pool
@@ -2694,6 +2832,9 @@ Item {
 
     implicitWidth: root.vertical ? root.barSize : beginList.width + centerBox.width + endList.width
     implicitHeight: root.vertical ? beginList.height + centerBox.height + endList.height : root.barSize
+
+    readonly property real contentLeft: active ? Math.min(beginList.x, centerBox.x) : 0
+    readonly property real contentRight: active ? Math.max(centerBox.x + centerBox.width, endList.x + endList.width) : 0
 
     // Both placements sit at the bar surface's origin or anchor off its edge,
     // so the box's start in the sections is its start on the surface.
