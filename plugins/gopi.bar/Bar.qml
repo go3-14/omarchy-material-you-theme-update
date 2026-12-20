@@ -2019,14 +2019,18 @@ Item {
       readonly property real rightE: Math.max(0, Math.min(earR, barFlatRight - (cardX + cardW)))
       readonly property bool flareLeft: hasOpenCard && !!activePill && cardX < barFlatLeft
       readonly property bool flareRight: hasOpenCard && !!activePill && (cardX + cardW) > barFlatRight
-      readonly property real shoulderMax: Style.space(10)
+      readonly property real shoulderMax: Style.space(6)
+      readonly property real flareSpan: Style.space(18)
       readonly property real leftShoulderR: flareLeft ? Math.max(0, Math.min(shoulderMax, barLeft - (cardX + cardR))) : 0
       readonly property real rightShoulderR: flareRight ? Math.max(0, Math.min(shoulderMax, (cardX + cardW - cardR) - barRight)) : 0
       readonly property real leftStart: flareLeft ? barLeft : Math.max(barFlatLeft, cardX - leftE)
       readonly property real rightEnd: flareRight ? barRight : Math.min(barFlatRight, cardX + cardW + rightE)
       readonly property real barBottomY: barWindow.thickness
+      readonly property real cardGap: (hasOpenCard && root.popoutCard && root.popoutCard.y > barBottomY)
+        ? Math.min(Style.space(16), root.popoutCard.y - barBottomY)
+        : 0
       readonly property real upPad: shoulderMax + 2
-      readonly property real curveHeight: upPad + Math.max(earR, cardR) + 3
+      readonly property real curveHeight: upPad + cardGap + Math.max(earR, cardR) + 3
       readonly property color bridgeTopFill: root.glassy ? root.glassBackground : root.background
       readonly property color bridgeBottomFill: Commons.Color.popups.background
       readonly property color bridgeStroke: Util.alpha(Commons.Color.foreground, 0.20)
@@ -2050,165 +2054,150 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
 
-        // Left concave fillet (when card inside pill) OR outward shoulder flare (when card wider than pill).
+        // Unified curved glass neck spanning cardGap + left/right concave fillets or flared shoulders.
         ShapePath {
           strokeWidth: 0
           fillGradient: LinearGradient {
             x1: 0; y1: popoutCurveBridge.upPad + 1
-            x2: 0; y2: popoutCurveBridge.curveHeight
+            x2: 0; y2: popoutCurveBridge.upPad + 1 + Math.max(popoutCurveBridge.cardGap + popoutCurveBridge.earR, 1)
             GradientStop { position: 0.0; color: popoutCurveBridge.bridgeTopFill }
             GradientStop { position: 1.0; color: popoutCurveBridge.bridgeBottomFill }
           }
           PathSvg {
             path: {
               var b = popoutCurveBridge
-              if (b.cardW <= 0) return ""
+              if (b.cardW <= 0 || !b.activePill) return ""
               var x0 = b.cardX
-              var y0 = b.upPad + 1
-              var cL = b.cardR
-              var eL = b.leftE
-              var p = []
-              if (eL > 0) {
-                p.push("M", x0 - eL, y0)
-                p.push("H", x0 + cL)
-                if (cL > 0) p.push("A", cL, cL, 0, 0, 0, x0, y0 + cL)
-                if (eL > cL) p.push("V", y0 + eL)
-                p.push("A", eL, eL, 0, 0, 0, x0 - eL, y0)
-                p.push("Z")
-              } else if (b.flareLeft && b.leftShoulderR > 1) {
-                var sL = b.leftShoulderR
-                p.push("M", b.barLeft - sL, y0)
-                p.push("H", b.barLeft)
-                p.push("V", y0 - sL)
-                p.push("A", sL, sL, 0, 0, 1, b.barLeft - sL, y0)
-                p.push("Z")
-              } else if (cL > 0 && x0 >= b.barLeft && x0 + cL <= b.barFlatRight) {
-                p.push("M", x0, y0, "H", x0 + cL, "A", cL, cL, 0, 0, 0, x0, y0 + cL, "Z")
-              }
-              return p.join(" ")
-            }
-          }
-        }
-
-        // Right concave fillet (when card inside pill) OR outward shoulder flare (when card wider than pill).
-        ShapePath {
-          strokeWidth: 0
-          fillGradient: LinearGradient {
-            x1: 0; y1: popoutCurveBridge.upPad + 1
-            x2: 0; y2: popoutCurveBridge.curveHeight
-            GradientStop { position: 0.0; color: popoutCurveBridge.bridgeTopFill }
-            GradientStop { position: 1.0; color: popoutCurveBridge.bridgeBottomFill }
-          }
-          PathSvg {
-            path: {
-              var b = popoutCurveBridge
-              if (b.cardW <= 0) return ""
               var xR = b.cardX + b.cardW
               var y0 = b.upPad + 1
+              var g = b.cardGap
+              var yC = y0 + g
+              var cL = b.cardR
               var cR = b.cardR
-              var eR = b.rightE
               var p = []
-              if (eR > 0) {
-                p.push("M", xR - cR, y0)
-                p.push("H", xR + eR)
-                p.push("A", eR, eR, 0, 0, 0, xR, y0 + eR)
-                if (eR > cR) p.push("V", y0 + cR)
-                if (cR > 0) p.push("A", cR, cR, 0, 0, 0, xR - cR, y0)
-                p.push("Z")
-              } else if (b.flareRight && b.rightShoulderR > 1) {
-                var sR = b.rightShoulderR
-                p.push("M", b.barRight, y0 - sR)
-                p.push("V", y0)
-                p.push("H", b.barRight + sR)
-                p.push("A", sR, sR, 0, 0, 1, b.barRight, y0 - sR)
-                p.push("Z")
-              } else if (cR > 0 && xR <= b.barRight && xR - cR >= b.barFlatLeft) {
-                p.push("M", xR - cR, y0, "H", xR, "V", y0 + cR, "A", cR, cR, 0, 0, 0, xR - cR, y0, "Z")
+
+              // Start at pill bottom-left join and trace down the left side to card top-left.
+              if (!b.flareLeft && b.leftE > 0) {
+                var eL = b.leftE
+                p.push("M", x0 - eL, y0)
+                p.push("C", x0 - eL * 0.35, y0, x0, y0 + (g + eL) * 0.35, x0, yC + eL)
+                if (eL > cL) p.push("V", yC + cL)
+                if (cL > 0) p.push("A", cL, cL, 0, 0, 1, x0 + cL, yC)
+              } else if (b.flareLeft && x0 + cL < b.barLeft) {
+                var sL = b.leftShoulderR
+                var joinL = Math.max(x0 + cL, b.barLeft - b.flareSpan)
+                p.push("M", b.barLeft, y0 - sL)
+                p.push("C", b.barLeft, y0 + g * 0.55, joinL, y0 + g * 0.2, joinL, yC)
+                if (joinL > x0 + cL) p.push("H", x0 + cL)
+                // Wait: only fill above yC across neck; trace straight along yC if cardGap > 0.
+              } else {
+                var topXL = Math.max(b.barLeft, Math.min(b.barFlatLeft, x0 + cL))
+                p.push("M", topXL, y0)
+                p.push("C", topXL, y0 + g * 0.5, x0, y0 + g * 0.5, x0, yC + cL)
+                if (cL > 0) p.push("A", cL, cL, 0, 0, 1, x0 + cL, yC)
               }
+
+              // Across card top edge at yC to right join.
+              if (!b.flareRight && b.rightE > 0) {
+                var eR = b.rightE
+                p.push("H", xR - cR)
+                if (cR > 0) p.push("A", cR, cR, 0, 0, 1, xR, yC + cR)
+                if (eR > cR) p.push("V", yC + eR)
+                p.push("C", xR, y0 + (g + eR) * 0.35, xR + eR * 0.35, y0, xR + eR, y0)
+              } else if (b.flareRight && xR - cR > b.barRight) {
+                var sR = b.rightShoulderR
+                var joinR = Math.min(xR - cR, b.barRight + b.flareSpan)
+                p.push("H", joinR)
+                p.push("C", joinR, y0 + g * 0.2, b.barRight, y0 + g * 0.55, b.barRight, y0 - sR)
+              } else {
+                var topXR = Math.min(b.barRight, Math.max(b.barFlatRight, xR - cR))
+                p.push("H", xR - cR)
+                if (cR > 0) p.push("A", cR, cR, 0, 0, 1, xR, yC + cR)
+                p.push("C", xR, y0 + g * 0.5, topXR, y0 + g * 0.5, topXR, y0)
+              }
+
+              // Close back along pill bottom edge y0.
+              if (b.flareRight && xR - cR > b.barRight) {
+                p.push("V", y0)
+              }
+              if (b.flareLeft && x0 + cL < b.barLeft) {
+                p.push("H", b.barLeft)
+              }
+              p.push("Z")
               return p.join(" ")
             }
           }
         }
 
-        // Top rim cap & flared shoulder arc for wide dropdowns overhanging past activePill.
+        // Left outer rim line joining pill to card across the curve/shoulder.
         ShapePath {
           strokeWidth: 1
-          strokeColor: popoutCurveBridge.cardW > 0 && (popoutCurveBridge.flareLeft || popoutCurveBridge.flareRight)
+          strokeColor: popoutCurveBridge.cardW > 0 && popoutCurveBridge.activePill
             ? popoutCurveBridge.bridgeStroke : "transparent"
           fillColor: "transparent"
           PathSvg {
             path: {
               var b = popoutCurveBridge
-              if (b.cardW <= 0) return ""
+              if (b.cardW <= 0 || !b.activePill) return ""
               var x0 = b.cardX
-              var xR = b.cardX + b.cardW
               var y0 = b.upPad + 1
-              var r = b.cardR
-              var p = []
-              if (b.flareLeft && x0 < b.barLeft) {
+              var g = b.cardGap
+              var yC = y0 + g
+              var cL = b.cardR
+              if (!b.flareLeft && b.leftE > 0) {
+                var eL = b.leftE
+                return [
+                  "M", x0 - eL, y0 - 0.5,
+                  "C", x0 - eL * 0.35, y0 - 0.5, x0 + 0.5, y0 + (g + eL) * 0.35, x0 + 0.5, yC + eL
+                ].join(" ")
+              }
+              if (b.flareLeft && x0 + cL < b.barLeft) {
                 var sL = b.leftShoulderR
-                var joinL = b.barLeft - sL
-                if (r > 0 && x0 + r <= joinL) {
-                  p.push("M", x0 + 0.5, y0 + r, "A", r - 0.5, r - 0.5, 0, 0, 1, x0 + r, y0 + 0.5)
-                  if (joinL > x0 + r) p.push("H", joinL)
-                } else if (joinL > x0) {
-                  p.push("M", x0, y0 + 0.5, "H", joinL)
-                }
-                if (sL > 1) {
-                  p.push("A", sL, sL, 0, 0, 0, b.barLeft + 0.5, y0 - sL)
-                }
+                var joinL = Math.max(x0 + cL, b.barLeft - b.flareSpan)
+                var p = []
+                if (cL > 0) p.push("M", x0 + 0.5, yC + cL, "A", cL - 0.5, cL - 0.5, 0, 0, 1, x0 + cL, yC + 0.5)
+                else p.push("M", x0, yC + 0.5)
+                if (joinL > x0 + cL) p.push("H", joinL)
+                p.push("C", joinL, y0 + g * 0.2, b.barLeft + 0.5, y0 + g * 0.55, b.barLeft + 0.5, y0 - sL)
+                return p.join(" ")
               }
-              if (b.flareRight && xR > b.barRight) {
-                var sR = b.rightShoulderR
-                var joinR = b.barRight + sR
-                if (sR > 1) {
-                  p.push("M", b.barRight - 0.5, y0 - sR)
-                  p.push("A", sR, sR, 0, 0, 0, joinR, y0 + 0.5)
-                } else {
-                  p.push("M", b.barRight, y0 + 0.5)
-                }
-                if (r > 0 && xR - r >= joinR) {
-                  if (xR - r > joinR) p.push("H", xR - r)
-                  p.push("A", r - 0.5, r - 0.5, 0, 0, 1, xR - 0.5, y0 + r)
-                } else if (xR > joinR) {
-                  p.push("H", xR)
-                }
-              }
-              return p.join(" ")
+              return ""
             }
           }
         }
 
-        // Left concave outer rim line joining pill bottom edge to card left border.
+        // Right outer rim line joining pill to card across the curve/shoulder.
         ShapePath {
           strokeWidth: 1
-          strokeColor: popoutCurveBridge.leftE > 0 ? popoutCurveBridge.bridgeStroke : "transparent"
+          strokeColor: popoutCurveBridge.cardW > 0 && popoutCurveBridge.activePill
+            ? popoutCurveBridge.bridgeStroke : "transparent"
           fillColor: "transparent"
           PathSvg {
             path: {
               var b = popoutCurveBridge
-              if (b.leftE <= 0 || b.cardW <= 0) return ""
-              var x0 = b.cardX
-              var y0 = b.upPad + 1
-              var eL = b.leftE
-              return ["M", x0 - eL, y0 - 0.5, "A", eL, eL, 0, 0, 1, x0 + 0.5, y0 + eL].join(" ")
-            }
-          }
-        }
-
-        // Right concave outer rim line joining pill bottom edge to card right border.
-        ShapePath {
-          strokeWidth: 1
-          strokeColor: popoutCurveBridge.rightE > 0 ? popoutCurveBridge.bridgeStroke : "transparent"
-          fillColor: "transparent"
-          PathSvg {
-            path: {
-              var b = popoutCurveBridge
-              if (b.rightE <= 0 || b.cardW <= 0) return ""
+              if (b.cardW <= 0 || !b.activePill) return ""
               var xR = b.cardX + b.cardW
               var y0 = b.upPad + 1
-              var eR = b.rightE
-              return ["M", xR + eR, y0 - 0.5, "A", eR, eR, 0, 0, 0, xR - 0.5, y0 + eR].join(" ")
+              var g = b.cardGap
+              var yC = y0 + g
+              var cR = b.cardR
+              if (!b.flareRight && b.rightE > 0) {
+                var eR = b.rightE
+                return [
+                  "M", xR + eR, y0 - 0.5,
+                  "C", xR + eR * 0.35, y0 - 0.5, xR - 0.5, y0 + (g + eR) * 0.35, xR - 0.5, yC + eR
+                ].join(" ")
+              }
+              if (b.flareRight && xR - cR > b.barRight) {
+                var sR = b.rightShoulderR
+                var joinR = Math.min(xR - cR, b.barRight + b.flareSpan)
+                var p = ["M", b.barRight - 0.5, y0 - sR]
+                p.push("C", b.barRight - 0.5, y0 + g * 0.55, joinR, y0 + g * 0.2, joinR, yC + 0.5)
+                if (xR - cR > joinR) p.push("H", xR - cR)
+                if (cR > 0) p.push("A", cR - 0.5, cR - 0.5, 0, 0, 1, xR - 0.5, yC + cR)
+                return p.join(" ")
+              }
+              return ""
             }
           }
         }
