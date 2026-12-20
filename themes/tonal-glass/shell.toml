@@ -50,11 +50,11 @@ base-size = 12
 
 [popups]
 background       = "#14151a"
-background-alpha = 0.86
+background-alpha = 0.85
 text             = "#e3e5ec"
-border           = "rgba(b4c5f012) rgba(e3e5ec22) 180deg"
+border           = "rgba(e3e5ec1f)"
 border-alpha     = 1.0
-border-width     = 1
+border-width     = "0 1 1 1"
 
 [tooltip]
 background       = "#14151a"
