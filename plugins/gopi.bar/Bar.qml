@@ -761,7 +761,7 @@ Item {
   // cutout leaves a sliver of every window peeking out beside the camera, so
   // the cutout is this panel's minimum sensible top-bar height. An
   // intentionally taller bar still wins.
-  readonly property int topPillOffset: (!root.vertical && root.position === "top" && !root.transparent) ? Style.space(8) : 0
+  readonly property int topPillOffset: (!root.vertical && root.position === "top" && !root.transparent) ? Style.space(4) : 0
 
   function thicknessFor(screen) {
     if (root.vertical || !screen) return root.barSize
@@ -1835,7 +1835,7 @@ Item {
 
     readonly property Item stripItem: barStrip
     readonly property bool threePillMode: !root.vertical && root.position === "top" && !root.transparent
-    readonly property int pillSideMargin: Style.space(10)
+    readonly property int pillSideMargin: Style.space(8)
     readonly property int pillPadX: Style.space(8)
     readonly property real pillRadius: Math.max(0, Math.min(Style.cornerRadius > 0 ? Style.cornerRadius : Style.space(12), Math.floor(root.barSize / 2)))
     property Item leftPillItem: null
