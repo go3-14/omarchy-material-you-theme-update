@@ -54,7 +54,7 @@ background-alpha = 0.68
 text             = "#e3e5ec"
 border           = "rgba(e3e5ec33)"
 border-alpha     = 1.0
-border-width     = "0 1 1 1"
+border-width     = 1
 
 [tooltip]
 background       = "#14151a"
