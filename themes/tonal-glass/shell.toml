@@ -6,7 +6,7 @@ background-alpha = 0.42
 text             = "#e3e5ec"
 active           = "#e6a8ae"
 scale-with-font  = true
-size-horizontal  = 28
+size-horizontal  = 26
 size-vertical    = 30
 
 [hyprland]
