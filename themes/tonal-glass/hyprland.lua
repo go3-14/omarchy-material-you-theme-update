@@ -4,6 +4,7 @@ local inactive_border_color = "rgba(6e738544)"
 
 hl.config({
   general = {
+    gaps_out = 6,
     col = {
       active_border = active_border_color,
       inactive_border = inactive_border_color,

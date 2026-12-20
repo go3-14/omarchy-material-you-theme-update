@@ -2,7 +2,7 @@
 
 [bar]
 background       = "#14151a"
-background-alpha = 0.84
+background-alpha = 0.85
 text             = "#e3e5ec"
 active           = "#e6a8ae"
 scale-with-font  = true
@@ -49,34 +49,34 @@ scale-with-font = true
 base-size = 12
 
 [popups]
-background       = "#171920"
-background-alpha = 0.88
+background       = "#14151a"
+background-alpha = 0.86
 text             = "#e3e5ec"
-border           = "rgba(b4c5f048) rgba(e3e5ec22) 45deg"
+border           = "rgba(b4c5f012) rgba(e3e5ec22) 180deg"
 border-alpha     = 1.0
 border-width     = 1
 
 [tooltip]
-background       = "#171920"
-background-alpha = 0.90
+background       = "#14151a"
+background-alpha = 0.89
 text             = "#e3e5ec"
-border           = "rgba(e3e5ec29)"
+border           = "rgba(e3e5ec20)"
 border-alpha     = 1.0
 
 [notifications]
-background       = "#171920"
-background-alpha = 0.88
+background       = "#14151a"
+background-alpha = 0.87
 text             = "#e3e5ec"
-border           = "rgba(b4c5f050) rgba(cbb8ea28) 45deg"
+border           = "rgba(b4c5f038) rgba(cbb8ea22) 180deg"
 border-alpha     = 1.0
 border-width     = 1
 countdown        = "#b4c5f0"
 
 [launcher]
-background                = "#16181f"
-background-alpha          = 0.88
+background                = "#14151a"
+background-alpha          = 0.87
 text                      = "#e3e5ec"
-border                    = "rgba(b4c5f048) rgba(e3e5ec24) 45deg"
+border                    = "rgba(b4c5f01c) rgba(e3e5ec24) 180deg"
 border-alpha              = 1.0
 scrim                     = "#0b0c10"
 scrim-alpha               = 0.42
@@ -87,10 +87,10 @@ selected-border           = "#b4c5f0"
 selected-border-alpha     = 0.26
 
 [menu]
-background                = "#16181f"
-background-alpha          = 0.90
+background                = "#14151a"
+background-alpha          = 0.88
 text                      = "#e3e5ec"
-border                    = "rgba(b4c5f048) rgba(e3e5ec24) 45deg"
+border                    = "rgba(b4c5f01c) rgba(e3e5ec24) 180deg"
 border-alpha              = 1.0
 scrim                     = "#0b0c10"
 scrim-alpha               = 0.42
